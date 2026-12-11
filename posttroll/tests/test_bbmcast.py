@@ -2,7 +2,7 @@
 
 import os
 import random
-from socket import SO_BROADCAST, SOL_SOCKET, error
+from socket import IP_MULTICAST_TTL, IPPROTO_IP, SO_BROADCAST, SOL_IP, SOL_SOCKET, error
 from threading import Thread
 
 import pytest
@@ -181,3 +181,35 @@ def test_pytroll_mc_group_is_deprecated(monkeypatch):
         socket, group = bbmcast.mcast_sender()
     socket.close()
     assert group == "226.0.0.13"
+
+
+def test_posttroll_mc_ttl_is_read_dynamically(monkeypatch):
+    """Test that POSTTROLL_MC_TTL set after import is used by sender and receiver."""
+    monkeypatch.delenv("PYTROLL_MC_TTL", raising=False)
+    monkeypatch.setenv("POSTTROLL_MC_TTL", "7")
+    mcgroup = random_valid_mc_address()
+    snd_socket, _ = bbmcast.mcast_sender(mcgroup)
+    try:
+        assert snd_socket.getsockopt(IPPROTO_IP, IP_MULTICAST_TTL) == 7
+    finally:
+        snd_socket.close()
+
+    mcport = random.randint(1025, 65535)
+    rec_socket, _ = bbmcast.mcast_receiver(mcport, mcgroup)
+    try:
+        assert rec_socket.getsockopt(SOL_IP, IP_MULTICAST_TTL) == 7
+    finally:
+        rec_socket.close()
+
+
+def test_pytroll_mc_ttl_is_read_dynamically_and_deprecated(monkeypatch):
+    """Test that PYTROLL_MC_TTL set after import is used and emits a deprecation warning."""
+    monkeypatch.delenv("POSTTROLL_MC_TTL", raising=False)
+    monkeypatch.setenv("PYTROLL_MC_TTL", "9")
+    mcgroup = random_valid_mc_address()
+    with pytest.deprecated_call():
+        snd_socket, _ = bbmcast.mcast_sender(mcgroup)
+    try:
+        assert snd_socket.getsockopt(IPPROTO_IP, IP_MULTICAST_TTL) == 9
+    finally:
+        snd_socket.close()

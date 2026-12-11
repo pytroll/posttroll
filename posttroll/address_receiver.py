@@ -7,7 +7,6 @@ import copy
 import datetime as dt
 import errno
 import logging
-import os
 import threading
 import time
 
@@ -22,8 +21,6 @@ from posttroll.publisher import Publish
 __all__ = ("AddressReceiver", "getaddress")
 
 logger = logging.getLogger(__name__)
-
-debug = os.environ.get("DEBUG", False)
 
 DEFAULT_ADDRESS_PUBLISH_PORT = 16543
 
