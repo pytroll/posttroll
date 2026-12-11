@@ -39,7 +39,7 @@ __all__ = ("MulticastSender", "MulticastReceiver", "mcast_sender",
 DEFAULT_MC_GROUP = "225.0.0.212"
 
 # local network multicast (<32)
-TTL_LOCALNET = int(os.environ.get("PYTROLL_MC_TTL", 31))
+TTL_LOCALNET = 31
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ def mcast_sender(mcgroup=None):
             raise IOError(f"Invalid multicast address {mcgroup}")
         else:
             group = mcgroup
-            ttl = struct.pack("b", TTL_LOCALNET)  # Time-to-live
+            ttl = struct.pack("b", get_mc_ttl())  # Time-to-live
             sock.setsockopt(IPPROTO_IP, IP_MULTICAST_TTL, ttl)
 
             with suppress(KeyError):
@@ -109,14 +109,26 @@ def mcast_sender(mcgroup=None):
 
 
 def get_mc_group():
+    """Get the configured multicast group."""
     try:
         mcgroup = os.environ["PYTROLL_MC_GROUP"]
         warnings.warn("PYTROLL_MC_GROUP is pending deprecation, please use POSTTROLL_MC_GROUP instead.",
-                      PendingDeprecationWarning)
+                      PendingDeprecationWarning, stacklevel=2)
     except KeyError:
         mcgroup = DEFAULT_MC_GROUP
     mcgroup = config.get("mc_group", mcgroup)
     return mcgroup
+
+
+def get_mc_ttl() -> int:
+    """Get the configured multicast TTL."""
+    try:
+        ttl = int(os.environ["PYTROLL_MC_TTL"])
+        warnings.warn("PYTROLL_MC_TTL is pending deprecation, please use POSTTROLL_MC_TTL instead.",
+                      PendingDeprecationWarning, stacklevel=2)
+    except KeyError:
+        ttl = TTL_LOCALNET
+    return int(config.get("mc_ttl", ttl))
 
 # -----------------------------------------------------------------------------
 #
@@ -175,7 +187,7 @@ def mcast_receiver(port, mcgroup=None):
         # (not strictly needed)
         sock.setsockopt(SOL_SOCKET, SO_REUSEADDR, 1)
         if group:
-            sock.setsockopt(SOL_IP, IP_MULTICAST_TTL, TTL_LOCALNET)  # default
+            sock.setsockopt(SOL_IP, IP_MULTICAST_TTL, get_mc_ttl())  # default
             sock.setsockopt(SOL_IP, IP_MULTICAST_LOOP, 1)  # default
 
         # Bind it to the port
