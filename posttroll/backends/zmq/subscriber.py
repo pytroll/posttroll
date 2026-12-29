@@ -2,7 +2,7 @@
 
 import logging
 from threading import Lock
-from time import sleep
+from time import perf_counter, sleep
 from urllib.parse import urlsplit
 
 from zmq import PULL, SUB, SUBSCRIBE, ContextTerminated, ZMQError
@@ -136,14 +136,31 @@ class ZMQSubscriber:
         return self.sub_addr.keys()
 
     def recv(self, timeout=None):
-        """Receive, optionally with *timeout* in seconds."""
+        """Yield messages or None after *timeout* seconds without a matching message."""
         for sub in list(self.subscribers) + self._hooks:
             self._sock_receiver.register(sub)
         self._loop = True
+        deadline = None
         try:
             while self._loop:
                 sleep(0)
-                yield from self._new_messages(timeout)
+                wait = timeout
+                if deadline is not None:
+                    wait = deadline - perf_counter()
+                    if wait <= 0:
+                        deadline = None
+                        yield None
+                        continue
+                elif timeout is not None and timeout >= 0:
+                    deadline = perf_counter() + timeout
+
+                # Hooks and filtered messages can wake the poller without delivering anything.
+                for message in self._new_messages(wait):
+                    yield message
+                    # Start the next wait when the caller resumes, even if hooks
+                    # are still pending from this poll. Zero always gets one poll.
+                    if deadline is not None:
+                        deadline = perf_counter() + timeout if timeout > 0 else None
         finally:
             for sub in list(self.subscribers) + self._hooks:
                 self._sock_receiver.unregister(sub)
