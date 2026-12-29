@@ -96,7 +96,12 @@ class Subscriber:
         return self._subscriber.subscribers
 
     def recv(self, timeout=None):
-        """Receive, optionally with *timeout* in seconds."""
+        """Yield messages, or None after *timeout* seconds without a matching message.
+
+        Publisher announcements and filtered messages do not restart the timeout.
+        The next wait begins when the caller resumes iteration. Use zero to poll
+        without blocking or leave *timeout* unset to wait indefinitely.
+        """
         return self._subscriber.recv(timeout)
 
     def __call__(self, **kwargs):
